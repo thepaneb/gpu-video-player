@@ -266,6 +266,7 @@ fn main() -> Result<()> {
     let mut frame_count: u32 = 0;
     let mut fps_timer = Instant::now();
     let mut fps: f32 = 0.0;
+    let mut frame_times_ms: Vec<f64> = Vec::new();
     let mut paused = false;
     let mut cursor_pos: (f32, f32) = (0.0, 0.0);
     let buttons = build_buttons();
@@ -470,6 +471,7 @@ fn main() -> Result<()> {
                         let _ = window.request_inner_size(winit::dpi::PhysicalSize::new(w * 2, (h as f32 * 1.14) as u32 + 80));
                     }
                 }
+                let render_t0 = Instant::now();
                 if let Some(ref cap_path) = args.capture_out {
                     let pts_ms_now = dec.current_pts_ms.load(Ordering::SeqCst);
                     if pts_ms_now >= args.capture_at_ms && last_frame.is_some() {
@@ -493,10 +495,18 @@ fn main() -> Result<()> {
                     return;
                 }
 
+                let render_ms = render_t0.elapsed().as_secs_f64() * 1000.0;
+                if frame_times_ms.len() < 600 { frame_times_ms.push(render_ms); }
                 frame_count += 1;
                 let now = Instant::now();
                 if now.duration_since(fps_timer) >= Duration::from_secs(1) {
                     fps = frame_count as f32 / now.duration_since(fps_timer).as_secs_f32();
+                    let mut sorted = frame_times_ms.clone();
+                    sorted.sort_by(|a,b| a.partial_cmp(b).unwrap());
+                    let p50 = sorted.get(sorted.len()/2).copied().unwrap_or(0.0);
+                    let p95 = sorted.get((sorted.len()*95/100).min(sorted.len().saturating_sub(1))).copied().unwrap_or(0.0);
+                    eprintln!("METRIC fps={:.2} render_p50_ms={:.3} render_p95_ms={:.3} samples={}", fps, p50, p95, sorted.len());
+                    frame_times_ms.clear();
                     frame_count = 0;
                     fps_timer = now;
                     let (vw, vh) = last_frame.as_ref().map(|f| (f.width, f.height)).unwrap_or((dec.info.width, dec.info.height));
