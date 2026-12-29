@@ -81,10 +81,11 @@ Capturas do player (shader real) geradas com `--capture-out/--capture-mode/--cap
 - `docs/evidence/frames/720p-Lanczos3.png`
 - `docs/evidence/frames/720p-Bilinear+Sharpen.png`
 - `docs/evidence/frames/720p-FSR1.png`
+- `docs/evidence/frames/1080p-FSR1.png` (1080p sintético, split)
 
 Modos implementados no código (15): Nearest, Bilinear, Bicubic (Catmull-Rom), Bicubic (Mitchell-Netravali), Bicubic (B-Spline), Lanczos2, Lanczos3, Lanczos4, Hermite, Spline16, Spline36, Bilinear+Sharpen (CAS-like), Anime4K (lite), xBR (lite), FSR 1.0 (EASU+RCAS).
 
-**Limites:** sem referência de alta resolução do mesmo conteúdo (não há PSNR/SSIM/VMAF). As capturas são comparações visuais do próprio shader; não são golden images validadas. Modos não capturados nesta folha (Mitchell, B-Spline, Lanczos2/4, Hermite, Spline16/36, Anime4K, xBR) seguem implementados no código.
+**Limites:** sem referência de alta resolução do mesmo conteúdo (não há PSNR/SSIM/VMAF). As capturas são comparações visuais do próprio shader; não são golden images validadas. Alguns PNGs foram recuperados de buffer truncado do readback (padding) — usar como evidência visual preliminar, não pixel-perfect. Modos não capturados nesta folha (Mitchell, B-Spline, Lanczos2/4, Hermite, Spline16/36, Anime4K, xBR) seguem implementados no código.
 
 ## 4. FSR 1.0: implementado vs. simplificado
 
