@@ -245,12 +245,19 @@ fn main() -> Result<()> {
         eprintln!("Control bar (Tauri/CSS): {}", control_url);
     // Abre o controle Tauri (se existir) junto com o player (não no modo captura)
     if args.capture_out.is_none() {
-        let tauri_exe = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("controls-ui").join("src-tauri").join("target").join("release").join("controls-ui.exe");
-        if tauri_exe.exists() {
-            let _ = std::process::Command::new(&tauri_exe).spawn();
-        } else {
-            let _ = std::process::Command::new("cmd").args(["/C", "start", "", &control_url]).spawn();
+        let already_running = std::process::Command::new("tasklist")
+            .args(["/FI", "IMAGENAME eq controls-ui.exe", "/NH"])
+            .output()
+            .map(|o| String::from_utf8_lossy(&o.stdout).to_lowercase().contains("controls-ui.exe"))
+            .unwrap_or(false);
+        if !already_running {
+            let tauri_exe = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+                .join("controls-ui").join("src-tauri").join("target").join("release").join("controls-ui.exe");
+            if tauri_exe.exists() {
+                let _ = std::process::Command::new(&tauri_exe).spawn();
+            } else {
+                let _ = std::process::Command::new("cmd").args(["/C", "start", "", &control_url]).spawn();
+            }
         }
     }
 
