@@ -230,8 +230,15 @@ fn main() -> Result<()> {
     });
     let control_port = control_server::start(cmd_tx, control_state.clone());
     let control_url = format!("http://127.0.0.1:{}/", control_port);
-    eprintln!("Control bar (Tauri/CSS): {}", control_url);
-        // Barra CSS separada desativada (use a barra no próprio player).
+        eprintln!("Control bar (Tauri/CSS): {}", control_url);
+    // Abre o controle Tauri (se existir) junto com o player
+    let tauri_exe = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("controls-ui").join("src-tauri").join("target").join("release").join("controls-ui.exe");
+    if tauri_exe.exists() {
+        let _ = std::process::Command::new(&tauri_exe).spawn();
+    } else {
+        let _ = std::process::Command::new("cmd").args(["/C", "start", "", &control_url]).spawn();
+    }
 
     let mut last_frame: Option<decoder::VideoFrame> = None;
     let mut last_present = Instant::now();
