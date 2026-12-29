@@ -1,4 +1,5 @@
 mod audio_out;
+mod bmp;
 mod control_server;
 mod decoder;
 mod renderer;
@@ -25,6 +26,15 @@ struct Args {
     /// Hardware decode: auto, none, d3d11va, dxva2 (best-effort; falls back to software)
     #[arg(long, default_value = "auto")]
     hwaccel: String,
+    /// Capture a single frame to BMP and exit (for evidence)
+    #[arg(long)]
+    capture_out: Option<PathBuf>,
+    /// Capture mode name (e.g. Fsr1, Lanczos3)
+    #[arg(long, default_value = "Bilinear")]
+    capture_mode: String,
+    /// Capture at this PTS (ms)
+    #[arg(long, default_value_t = 1000u64)]
+    capture_at_ms: u64,
 }
 
 #[derive(Clone, Copy)]
@@ -451,7 +461,23 @@ fn main() -> Result<()> {
                         let _ = window.request_inner_size(winit::dpi::PhysicalSize::new(w * 2, (h as f32 * 1.14) as u32 + 80));
                     }
                 }
-                if let Err(e) = gpu.render_split_ui(left_mode, right_mode, video_h, &ui_rects) {
+                if let Some(ref cap_path) = args.capture_out {
+                    let pts_ms_now = dec.current_pts_ms.load(Ordering::SeqCst);
+                    if pts_ms_now >= args.capture_at_ms && last_frame.is_some() {
+                        let cap_mode = UpscaleMode::ALL.iter().copied().find(|m| m.name().to_lowercase().contains(&args.capture_mode.to_lowercase())).unwrap_or(UpscaleMode::Bilinear);
+                        match gpu.render_split_ui_capture(UpscaleMode::Bilinear, cap_mode, video_h, &ui_rects) {
+                            Ok(rgba) => {
+                                let (w,h) = (gpu.size.0, gpu.size.1);
+                                if let Err(e) = crate::bmp::save_bmp_rgba(cap_path, w, h, &rgba) { eprintln!("capture save error: {e}"); }
+                                else { eprintln!("Captured {} mode={} at {}ms", cap_path.display(), cap_mode.name(), pts_ms_now); }
+                            }
+                            Err(e) => eprintln!("capture error: {e}"),
+                        }
+                        dec.stop.store(true, Ordering::SeqCst);
+                        elwt.exit();
+                        return;
+                    }
+                } else if let Err(e) = gpu.render_split_ui(left_mode, right_mode, video_h, &ui_rects) {
                     log::error!("render error: {e:#}");
                     dec.stop.store(true, Ordering::SeqCst);
                     elwt.exit();
@@ -613,6 +639,7 @@ fn resample_linear(input: &[f32], channels: u16, in_rate: u32, out_rate: u32) ->
     }
     out
 }
+
 
 
 

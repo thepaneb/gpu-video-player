@@ -743,5 +743,109 @@ impl Gpu {
         frame.present();
         Ok(())
     }
+
+    pub fn render_split_ui_capture(&mut self, left: UpscaleMode, right: UpscaleMode, video_h: f32, ui_rects: &[( [f32;4], [f32;4] )]) -> Result<Vec<u8>> {
+        let (w, h) = (self.size.0, self.size.1);
+        let capture_tex = self.device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("capture"),
+            size: wgpu::Extent3d { width: w.max(1), height: h.max(1), depth_or_array_layers: 1 },
+            mip_level_count: 1, sample_count: 1, dimension: wgpu::TextureDimension::D2,
+            format: self.config.format,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+            view_formats: &[],
+        });
+        let out_view = capture_tex.create_view(&wgpu::TextureViewDescriptor::default());
+        let (wf, hf) = (w as f32, h as f32);
+        let vh = video_h.max(1.0);
+        let half_w = (w / 2).max(1);
+        let half_w_f = half_w as f32;
+        let right_w_f = (wf - half_w_f).max(1.0);
+
+        let left_params = Params { src_size: [self.video_size.0 as f32, self.video_size.1 as f32], dst_size: [half_w_f, vh], mode: left.shader_mode(), _pad: 0 };
+        let right_params = Params { src_size: [self.video_size.0 as f32, self.video_size.1 as f32], dst_size: [right_w_f, vh], mode: right.shader_mode(), _pad: 0 };
+        self.queue.write_buffer(&self.params_buf_left, 0, bytemuck::bytes_of(&left_params));
+        self.queue.write_buffer(&self.params_buf_right, 0, bytemuck::bytes_of(&right_params));
+
+        let mut encoder = self.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("cap_encoder") });
+
+        if right == UpscaleMode::Fsr1 {
+            {
+                let mut rp = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                    label: Some("easu"), color_attachments: &[Some(wgpu::RenderPassColorAttachment { view: &self.intermediate_view, resolve_target: None, ops: wgpu::Operations { load: wgpu::LoadOp::Clear(wgpu::Color::BLACK), store: wgpu::StoreOp::Store } })],
+                    depth_stencil_attachment: None, timestamp_writes: None, occlusion_query_set: None,
+                });
+                rp.set_pipeline(&self.fsr_easu_pipeline);
+                rp.set_bind_group(0, &self.bind_group_right, &[]);
+                rp.set_viewport(half_w_f, 0.0, right_w_f, vh, 0.0, 1.0);
+                rp.draw(0..3, 0..1);
+            }
+            #[repr(C)] #[derive(Clone, Copy, Pod, Zeroable)] struct RcasParams { src_size: [f32; 2], dst_size: [f32; 2], sharpness: f32, _pad: u32 }
+            let rcas = RcasParams { src_size: [wf, vh], dst_size: [right_w_f, vh], sharpness: 0.2, _pad: 0 };
+            self.queue.write_buffer(&self.fsr_rcas_params_buf, 0, bytemuck::bytes_of(&rcas));
+        }
+
+        {
+            let mut rp = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("main"), color_attachments: &[Some(wgpu::RenderPassColorAttachment { view: &out_view, resolve_target: None, ops: wgpu::Operations { load: wgpu::LoadOp::Clear(wgpu::Color::BLACK), store: wgpu::StoreOp::Store } })],
+                depth_stencil_attachment: None, timestamp_writes: None, occlusion_query_set: None,
+            });
+            rp.set_pipeline(&self.blit_pipeline);
+            rp.set_bind_group(0, &self.bind_group_left, &[]);
+            rp.set_viewport(0.0, 0.0, half_w_f, vh, 0.0, 1.0);
+            rp.draw(0..3, 0..1);
+            if right == UpscaleMode::Fsr1 { rp.set_pipeline(&self.fsr_rcas_pipeline); rp.set_bind_group(0, &self.fsr_rcas_bg, &[]); }
+            else { rp.set_pipeline(&self.blit_pipeline); rp.set_bind_group(0, &self.bind_group_right, &[]); }
+            rp.set_viewport(half_w_f, 0.0, right_w_f, vh, 0.0, 1.0);
+            rp.draw(0..3, 0..1);
+        }
+
+        // UI pass
+        if !ui_rects.is_empty() {
+            let mut rp = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("ui"), color_attachments: &[Some(wgpu::RenderPassColorAttachment { view: &out_view, resolve_target: None, ops: wgpu::Operations { load: wgpu::LoadOp::Load, store: wgpu::StoreOp::Store } })],
+                depth_stencil_attachment: None, timestamp_writes: None, occlusion_query_set: None,
+            });
+            rp.set_pipeline(&self.ui_pipeline);
+            #[repr(C)] #[derive(Clone, Copy, Pod, Zeroable)] struct UiParams { rect: [f32;4], color: [f32;4] }
+            for (rect, color) in ui_rects {
+                let up = UiParams { rect: *rect, color: *color };
+                let buf = self.device.create_buffer_init(&wgpu::util::BufferInitDescriptor { label: Some("ui_tmp"), contents: bytemuck::bytes_of(&up), usage: wgpu::BufferUsages::UNIFORM });
+                let bg = self.device.create_bind_group(&wgpu::BindGroupDescriptor { label: Some("ui_tmp_bg"), layout: &self.ui_bind_group_layout, entries: &[wgpu::BindGroupEntry { binding: 0, resource: buf.as_entire_binding() }] });
+                rp.set_bind_group(0, &bg, &[]);
+                rp.draw(0..6, 0..1);
+            }
+        }
+
+        // copy to buffer
+        let bytes_per_pixel = 4u32;
+        let unpadded = bytes_per_pixel * w;
+        let padded = ((unpadded + 255) / 256) * 256;
+        let read_buf = self.device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("readback"), size: (padded * h) as u64,
+            usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ, mapped_at_creation: false,
+        });
+        encoder.copy_texture_to_buffer(
+            wgpu::ImageCopyTexture { texture: &capture_tex, mip_level: 0, origin: wgpu::Origin3d::ZERO, aspect: wgpu::TextureAspect::All },
+            wgpu::ImageCopyBuffer { buffer: &read_buf, layout: wgpu::ImageDataLayout { offset: 0, bytes_per_row: Some(padded), rows_per_image: Some(h) } },
+            wgpu::Extent3d { width: w, height: h, depth_or_array_layers: 1 },
+        );
+
+        self.queue.submit(std::iter::once(encoder.finish()));
+        let slice = read_buf.slice(..);
+        let (tx, rx) = std::sync::mpsc::channel();
+        slice.map_async(wgpu::MapMode::Read, move |r| { let _ = tx.send(r); });
+        self.device.poll(wgpu::Maintain::Wait);
+        rx.recv().context("map recv")??;
+        let data = slice.get_mapped_range();
+        let mut out = vec![0u8; (w*h*4) as usize];
+        for y in 0..h as usize {
+            let src = y * padded as usize;
+            let dst = y * unpadded as usize;
+            out[dst..dst+unpadded as usize].copy_from_slice(&data[src..src+unpadded as usize]);
+        }
+        drop(data);
+        read_buf.unmap();
+        Ok(out)
+    }
 }
 
