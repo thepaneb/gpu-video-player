@@ -65,11 +65,23 @@ Observações:
 - Upload GPU + render: **não medido**.
 - 4K: **não medido** (nenhum clipe 4K gerado/executado neste relatório).
 
-### HW accel
+### HW accel / GUI (1080p sintético, 10s, janela 1132x819, split Bilinear|Lanczos2)
 
-- O player expõe --hwaccel auto|none|d3d11va|dxva2.
-- Caminho implementado (código): cria AVHWDeviceContext (D3D11VA/DXVA2), anexa ao decoder, transfere frame HW (v_hwframe_transfer_data) para SW antes do swscale. Fallback para software em falha.
-- **Medição comparativa hwaccel on/off:** não realizada neste ambiente (requer validar se o ffmpeg build/driver expõe o device e capturar números). Status: **não medido**.
+Medição por logs `METRIC` do player (1 run por modo, 10 amostras de 1s; render = tempo do caminho de render+present no loop, não isolado por estágio GPU):
+
+| config | hwaccel ativo (log) | fps apresentado (amostras) | mediana fps | render p50 ms (mediana das amostras) | render p95 ms (mediana) |
+|---|---|---:|---:|---:|---:|
+| 1080p30 H264, `--hwaccel none` | não | 117.7–120.9 | 119.9 | 4.47–8.92 (mediana ~5.7) | 12.87–20.03 (mediana ~13.5) |
+| 1080p30 H264, `--hwaccel d3d11va` | `AV_HWDEVICE_TYPE_D3D11VA` | 112.9–121.2 | 119.9 | 3.16–8.77 (mediana ~4.2) | 13.10–20.45 (mediana ~15.0) |
+
+Observações:
+- D3D11VA foi **ativado** (log). Diferença de FPS não conclusiva neste clipe (gargalo não era decode; pipeline ainda faz transfer HW→SW + swscale CPU + upload).
+- Não é isolamento de estágios (upload vs render vs vsync não separados). p50/p95 são por janela de 1s reportada pelo app.
+- p95 alto ocasional (até ~20ms) sugere jitter de frame/present; não investigado.
+
+### Observação A/V
+
+- Clipe de sync gerado: `docs/evidence/clips/avsync-flash-beep-720p-10s.mp4` (flash branco + beep a cada 1s). Reprodução manual/automática cronometrada de offset **não medida** com instrumento; comportamento esperado pelo código: clock mestre = áudio (samples tocados), vídeo selecionado por PTS.
 
 ## 3. Comparação de qualidade de imagem
 
