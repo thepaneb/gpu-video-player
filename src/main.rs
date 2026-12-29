@@ -192,6 +192,8 @@ fn main() -> Result<()> {
     let hwaccel = args.hwaccel.clone();
     let mut subtitles = subtitle::find_srt_for_video(&args.input).map(|p| subtitle::load_srt(&p)).unwrap_or_default();
     let mut subs_enabled = true;
+    let mut target_height: u32 = 0; // 0 = auto
+    let mut applied_target_height: u32 = 0;
     if !subtitles.is_empty() { eprintln!("Subtitles loaded: {} cues", subtitles.len()); }
     log::info!("media: video='{}' ({}x{}), audio='{}', duration={:?}", dec.info.video_codec, dec.info.width, dec.info.height, dec.info.audio_codec, dec.info.duration_sec);
     eprintln!("Decoders: video={}, audio={}", dec.info.video_codec, dec.info.audio_codec);
@@ -365,6 +367,7 @@ fn main() -> Result<()> {
                             let sp = std::path::PathBuf::from(path);
                             if sp.exists() { subtitles = subtitle::load_srt(&sp); subs_enabled = true; eprintln!("Subtitles loaded: {} cues", subtitles.len()); }
                         }
+                        control_server::ControlCmd::SetTargetHeight(h) => { target_height = h; eprintln!("Target height: {}", if h==0 {"auto".to_string()} else {format!("{}p",h)}); }
                     }
                     *control_state.right_mode_name.lock().unwrap() = right_mode.name().to_string();
                     *control_state.left_mode_name.lock().unwrap() = left_mode.name().to_string();
@@ -436,6 +439,17 @@ fn main() -> Result<()> {
                     ui_rects.push(([tx - 0.01, ty - 0.01, text_w + 0.02, char_h + 0.02], [0.0, 0.0, 0.0, 0.55]));
                     push_text(&mut ui_rects, &text, tx, ty, char_w, char_h, [1.0, 1.0, 1.0, 1.0]);
                 }
+                }
+                // target resolution (height, keep aspect)
+                if target_height != applied_target_height {
+                    applied_target_height = target_height;
+                    if target_height > 0 {
+                        let (sw, sh) = last_frame.as_ref().map(|f| (f.width, f.height)).unwrap_or((dec.info.width.max(16), dec.info.height.max(16)));
+                        let aspect = sw as f32 / sh.max(1) as f32;
+                        let h = target_height.max(144);
+                        let w = ((h as f32 * aspect).round() as u32).max(256);
+                        let _ = window.request_inner_size(winit::dpi::PhysicalSize::new(w * 2, (h as f32 * 1.14) as u32 + 80));
+                    }
                 }
                 if let Err(e) = gpu.render_split_ui(left_mode, right_mode, video_h, &ui_rects) {
                     log::error!("render error: {e:#}");
@@ -599,6 +613,7 @@ fn resample_linear(input: &[f32], channels: u16, in_rate: u32, out_rate: u32) ->
     }
     out
 }
+
 
 
 

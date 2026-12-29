@@ -25,6 +25,7 @@ pub enum ControlCmd {
     PrevFile,
     ToggleSubs,
     OpenSubs(String),
+    SetTargetHeight(u32),
 }
 
 pub struct ControlState {
@@ -128,6 +129,7 @@ fn handle(path: &str, cmd_tx: &Sender<ControlCmd>, state: &ControlState) -> (&'s
         "/api/prev_file" => Some(ControlCmd::PrevFile),
         "/api/subs" => Some(ControlCmd::ToggleSubs),
         "/api/subs/open" => q("path").map(|p| ControlCmd::OpenSubs(url_decode(&p))),
+        "/api/target_height" => q("h").and_then(|v| v.parse::<u32>().ok()).map(ControlCmd::SetTargetHeight),
         _ if route.starts_with("/api/mode/") => route.trim_start_matches("/api/mode/").parse::<usize>().ok().map(ControlCmd::SetMode),
         _ => None,
     };
@@ -182,18 +184,27 @@ input[type=text]{background:#0c0e13;color:var(--text);border:1px solid var(--bor
     <button class="btn" onclick="cmd('/api/fullscreen')">⛶</button>
   </div>
   <div class="row"><input id="path" type="text" placeholder="Caminho do arquivo..."/><button class="btn" onclick="openPath()">Abrir</button></div>
-  <div class="row"><label class="k">Volume <input id="vol" type="range" min="0" max="100" value="100" style="width:160px"/></label><button class="btn" onclick="cmd('/api/mute')">Mute</button><label class="k">Loop <input id="loop" type="checkbox"/></label></div>
+  <div class="row"><label class="k">Volume <input id="vol" type="range" min="0" max="100" value="100" style="width:160px"/></label><button class="btn" onclick="cmd('/api/mute')">Mute</button><label class="k">Loop <input id="loop" type="checkbox"/></label><label class="k">Resolução alvo
+<select id="res" onchange="setRes(this.value)" style="background:#0c0e13;color:#eef2f8;border:1px solid #2b3242;border-radius:8px;padding:8px">
+<option value="0">Auto (janela)</option>
+<option value="480">480p</option>
+<option value="720">720p</option>
+<option value="1080">1080p</option>
+<option value="1440">1440p</option>
+<option value="2160">2160p (4K)</option>
+</select></label></div>
 </div>
 <div class="panel"><div class="row"><strong>Upscaler</strong><button class="btn" onclick="cmd('/api/prev')">◀</button><button class="btn" onclick="cmd('/api/next')">▶</button></div>
 <div class="row" id="modes"></div></div>
 <div class="status" id="conn">Desconectado</div>
 </div>
 <script>
-const modes=['Nearest','Bilinear','Bicubic CR','Bicubic Mitchell','Bicubic B-Spline','Lanczos2','Lanczos3','Hermite','Spline16','Bilinear+Sharpen','FSR 1.0'];
+const modes=['Nearest','Bilinear','Bicubic CR','Bicubic Mitchell','Bicubic B-Spline','Lanczos2','Lanczos3','Lanczos4','Hermite','Spline16','Spline36','Bilinear+Sharpen','FSR 1.0'];
 const modesEl=document.getElementById('modes'); modes.forEach((n,i)=>{const b=document.createElement('button'); b.className='btn'; b.textContent=n; b.onclick=()=>cmd('/api/mode/'+i); b.id='m'+i; modesEl.appendChild(b);});
 let dur=0,seeking=false;
 async function cmd(p){try{await fetch(p); await refresh();}catch(e){}}
 async function openPath(){const p=document.getElementById('path').value.trim(); if(p) await cmd('/api/open?path='+encodeURIComponent(p));}
+async function setRes(h){try{await fetch('/api/target_height?h='+h);}catch(e){}}
 async function refresh(){try{const r=await fetch('/api/status'); const s=await r.json(); document.getElementById('conn').textContent='Conectado'; document.getElementById('state').textContent=s.paused?'Pausado':'Tocando'; const cur=(s.pts_ms||0)/1000; dur=(s.duration_ms||0)/1000; document.getElementById('time').textContent=fmt(cur)+' / '+fmt(dur); document.getElementById('left').textContent=s.left; document.getElementById('right').textContent=s.right; if(!seeking&&dur>0) document.getElementById('seek').value=Math.round((cur/dur)*1000); modes.forEach((_,i)=>{const el=document.getElementById('m'+i); if(el) el.style.borderColor=(i==s.right_mode_index)?'#d39a3a':'#3a4458';}); document.getElementById('loop').checked=!!s.loop;}catch(e){document.getElementById('conn').textContent='Desconectado';}}
 function fmt(sec){sec=Math.max(0,Math.floor(sec)); const m=Math.floor(sec/60),s=sec%60; return m+':'+String(s).padStart(2,'0');}
 document.getElementById('seek').addEventListener('input',()=>seeking=true);

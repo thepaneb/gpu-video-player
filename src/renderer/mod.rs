@@ -13,14 +13,16 @@ pub enum UpscaleMode {
     BicubicBSpline,
     Lanczos2,
     Lanczos3,
+    Lanczos4,
     Hermite,
     Spline16,
+    Spline36,
     BilinearSharpen, // bilinear + RCAS-like sharpen
     Fsr1,
 }
 
 impl UpscaleMode {
-    pub const ALL: [UpscaleMode; 11] = [
+    pub const ALL: [UpscaleMode; 13] = [
         UpscaleMode::Nearest,
         UpscaleMode::Bilinear,
         UpscaleMode::BicubicCatmullRom,
@@ -28,8 +30,10 @@ impl UpscaleMode {
         UpscaleMode::BicubicBSpline,
         UpscaleMode::Lanczos2,
         UpscaleMode::Lanczos3,
+        UpscaleMode::Lanczos4,
         UpscaleMode::Hermite,
         UpscaleMode::Spline16,
+        UpscaleMode::Spline36,
         UpscaleMode::BilinearSharpen,
         UpscaleMode::Fsr1,
     ];
@@ -43,8 +47,10 @@ impl UpscaleMode {
             UpscaleMode::BicubicBSpline => "Bicubic (B-Spline)",
             UpscaleMode::Lanczos2 => "Lanczos2",
             UpscaleMode::Lanczos3 => "Lanczos3",
+            UpscaleMode::Lanczos4 => "Lanczos4",
             UpscaleMode::Hermite => "Hermite",
             UpscaleMode::Spline16 => "Spline16",
+            UpscaleMode::Spline36 => "Spline36",
             UpscaleMode::BilinearSharpen => "Bilinear + Sharpen (CAS)",
             UpscaleMode::Fsr1 => "FSR 1.0 (EASU+RCAS)",
         }
@@ -59,10 +65,12 @@ impl UpscaleMode {
             UpscaleMode::BicubicBSpline => 4,
             UpscaleMode::Lanczos2 => 5,
             UpscaleMode::Lanczos3 => 6,
-            UpscaleMode::Hermite => 7,
-            UpscaleMode::Spline16 => 8,
-            UpscaleMode::BilinearSharpen => 9,
-            UpscaleMode::Fsr1 => 10,
+            UpscaleMode::Lanczos4 => 7,
+            UpscaleMode::Hermite => 8,
+            UpscaleMode::Spline16 => 9,
+            UpscaleMode::Spline36 => 10,
+            UpscaleMode::BilinearSharpen => 11,
+            UpscaleMode::Fsr1 => 12,
         }
     }
 

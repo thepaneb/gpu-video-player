@@ -148,7 +148,6 @@ fn spline16_sample(uv: vec2<f32>) -> vec4<f32> {
     let pos = uv * params.src_size - vec2<f32>(0.5);
     let base = vec2<i32>(floor(pos));
     let f = fract(pos);
-    // spline16 weights (2 taps each side)
     let wx = spline16_weights(f.x);
     let wy = spline16_weights(f.y);
     var color = vec4<f32>(0.0);
@@ -161,6 +160,37 @@ fn spline16_sample(uv: vec2<f32>) -> vec4<f32> {
         if (j == -1) { wyj = wy.x; } else if (j == 0) { wyj = wy.y; } else if (j == 1) { wyj = wy.z; } else { wyj = wy.w; }
         color = color + row * wyj;
     }
+    return clamp(color, vec4<f32>(0.0), vec4<f32>(1.0));
+}
+
+fn spline36_weight(x: f32) -> f32 {
+    let ax = abs(x);
+    if (ax < 1.0) {
+        return ((13.0/11.0)*ax - (453.0/209.0))*ax*ax + 1.0;
+    } else if (ax < 2.0) {
+        return ((-6.0/11.0)*(ax-1.0) + (270.0/209.0))*(ax-1.0)*(ax-1.0) - (156.0/209.0)*(ax-1.0) - 3.0/209.0;
+    } else if (ax < 3.0) {
+        return ((1.0/11.0)*(ax-2.0) - (45.0/209.0))*(ax-2.0)*(ax-2.0) + (26.0/209.0)*(ax-2.0) - 1.0/209.0;
+    }
+    return 0.0;
+}
+
+fn spline36_sample(uv: vec2<f32>) -> vec4<f32> {
+    let pos = uv * params.src_size - vec2<f32>(0.5);
+    let base = vec2<i32>(floor(pos));
+    let f = fract(pos);
+    var color = vec4<f32>(0.0);
+    var wsum: f32 = 0.0;
+    for (var j: i32 = -2; j <= 3; j = j + 1) {
+        let wy = spline36_weight(f.y - f32(j));
+        for (var i: i32 = -2; i <= 3; i = i + 1) {
+            let wx = spline36_weight(f.x - f32(i));
+            let w = wx * wy;
+            color = color + sample_tex(base + vec2<i32>(i, j)) * w;
+            wsum = wsum + w;
+        }
+    }
+    if (abs(wsum) > 0.00001) { color = color / wsum; }
     return clamp(color, vec4<f32>(0.0), vec4<f32>(1.0));
 }
 
@@ -216,9 +246,11 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
     if (params.mode == 2u || params.mode == 3u || params.mode == 4u) { return cubic_sample(uv, params.mode); }
     if (params.mode == 5u) { return lanczos_sample(uv, 2.0); }
     if (params.mode == 6u) { return lanczos_sample(uv, 3.0); }
-    if (params.mode == 7u) { return hermite_sample(uv); }
-    if (params.mode == 8u) { return spline16_sample(uv); }
-    if (params.mode == 9u) { return sharpen_sample(uv); }
+    if (params.mode == 7u) { return lanczos_sample(uv, 4.0); }
+    if (params.mode == 8u) { return hermite_sample(uv); }
+    if (params.mode == 9u) { return spline16_sample(uv); }
+    if (params.mode == 10u) { return spline36_sample(uv); }
+    if (params.mode == 11u) { return sharpen_sample(uv); }
     return textureSample(tex, samp, uv);
 }
 "#;
@@ -294,13 +326,14 @@ fn vs_main(@builtin(vertex_index) vid: u32) -> VsOut {
     var out: VsOut; out.pos = vec4<f32>(positions[vid], 0.0, 1.0); out.uv = uvs[vid]; return out;
 }
 fn load_rgb(p: vec2<i32>) -> vec3<f32> {
-    let c = clamp(p, vec2<i32>(0), vec2<i32>(i32(params.src_size.x)-1, i32(params.src_size.y)-1));
+    let dims = vec2<i32>(textureDimensions(tex));
+    let c = clamp(p, vec2<i32>(0), dims - vec2<i32>(1,1));
     return textureLoad(tex, c, 0).rgb;
 }
 @fragment
 fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
-    let uv = clamp(in.uv, vec2<f32>(0.0), vec2<f32>(1.0));
-    let p = vec2<i32>(floor(uv * params.src_size));
+    // Use actual pixel position so this works with viewports (split view).
+    let p = vec2<i32>(floor(in.pos.xy));
     let b = load_rgb(p + vec2<i32>(0,-1));
     let d = load_rgb(p + vec2<i32>(-1,0));
     let e = load_rgb(p);

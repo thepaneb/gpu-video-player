@@ -69,6 +69,17 @@
             <label class="k"><input type="checkbox" id="loop" /> Loop</label>
           </div>
           <div class="group">
+            <label class="k">Resolução alvo</label>
+            <select id="targetRes">
+              <option value="0">Auto (janela)</option>
+              <option value="480">480p</option>
+              <option value="720">720p</option>
+              <option value="1080">1080p</option>
+              <option value="1440">1440p</option>
+              <option value="2160">2160p (4K)</option>
+            </select>
+          </div>
+          <div class="group">
             <button class="btn small" data-cmd="/api/fullscreen">⛶ Tela cheia (janela vídeo)</button>
           </div>
         </div>
@@ -90,10 +101,12 @@
           <button class="btn mode" data-mode="4">Bicubic (B-Spline)</button>
           <button class="btn mode" data-mode="5">Lanczos2</button>
           <button class="btn mode" data-mode="6">Lanczos3</button>
-          <button class="btn mode" data-mode="7">Hermite</button>
-          <button class="btn mode" data-mode="8">Spline16</button>
-          <button class="btn mode" data-mode="9">Bilinear + Sharpen</button>
-          <button class="btn mode" data-mode="10">FSR 1.0 (EASU+RCAS)</button>
+          <button class="btn mode" data-mode="7">Lanczos4</button>
+          <button class="btn mode" data-mode="8">Hermite</button>
+          <button class="btn mode" data-mode="9">Spline16</button>
+          <button class="btn mode" data-mode="10">Spline36</button>
+          <button class="btn mode" data-mode="11">Bilinear + Sharpen</button>
+          <button class="btn mode" data-mode="12">FSR 1.0 (EASU+RCAS)</button>
         </div>
         <p class="hint">Dica: lado esquerdo mostra o original (Nearest). Lado direito mostra o upscaler selecionado.</p>
       </section>

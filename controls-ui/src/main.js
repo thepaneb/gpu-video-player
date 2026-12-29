@@ -92,6 +92,9 @@ $('speed').addEventListener('change', async (e) => {
 $('loop').addEventListener('change', async (e) => {
   try { await api(`/api/loop?on=${e.target.checked ? 1 : 0}`); } catch {}
 });
+$('targetRes').addEventListener('change', async (e) => {
+  try { await api(`/api/target_height?h=${e.target.value}`); } catch {}
+});
 $('muteBtn').addEventListener('click', async (e) => { e.preventDefault(); e.stopPropagation(); await cmd('/api/mute'); });
 $('openBtn').addEventListener('click', async () => {
   const p = $('openPath').value.trim();
