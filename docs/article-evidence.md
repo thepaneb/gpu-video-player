@@ -57,6 +57,7 @@ ffmpeg -y -f lavfi -i "color=c=black:s=1280x720:r=30,drawbox=x=0:y=0:w=1280:h=72
 | 640x360 H264 yuv420p (synthetic) | 148 | 101.62 (1 run mostrado) | 101.62 | 72.68 | 21.56 | 1456.47 | 1280.10 | 1 run capturado no log; repetições adicionais não registradas |
 | 1280x720 H264 yuv420p (synthetic) | 298 | 1220.80 / 1015.10 / 1357.07 | 1220.80 | 895.89 | 273.29 | 244.10 | 858.17 | 3 runs |
 | 1920x1080 H264 yuv420p (synthetic) | 298 | ~1689? / 1693.74 / 1697.54 | 1693.74 | 1203.48 | 394.47 | 175.94 | 1391.73 | run 1 parcial no log; runs 2-3 consistentes |
+| 3840x2160 H264 yuv420p (synthetic) | 148 | (1 run) 3529.77 | 3529.77 | 2548.43 | 820.55 | 41.93 | 1326.66 | 1 run (4K) |
 
 Observações:
 - Mediana usada: valor central das 3 runs (ou das 2 completas para 1080p).
@@ -67,22 +68,21 @@ Observações:
 
 ### HW accel / GUI (1080p sintético, 10s, janela 1132x819, split Bilinear|Lanczos2)
 
-Medição por logs `METRIC` do player (1 run por modo, 10 amostras de 1s; render = tempo do caminho de render+present no loop, não isolado por estágio GPU):
+Medição por logs `METRIC` do player (3 runs por modo, 10s cada, amostras de 1s; `render_p50/p95_ms` = tempo do caminho de render+present no loop do app; `upload_ms` = `queue.write_texture`; não isola vsync/present GPU separado):
 
-| config | hwaccel ativo (log) | fps apresentado (amostras) | mediana fps | render p50 ms (mediana das amostras) | render p95 ms (mediana) |
-|---|---|---:|---:|---:|---:|
-| 1080p30 H264, `--hwaccel none` | não | 117.7–120.9 | 119.9 | 4.47–8.92 (mediana ~5.7) | 12.87–20.03 (mediana ~13.5) |
-| 1080p30 H264, `--hwaccel d3d11va` | `AV_HWDEVICE_TYPE_D3D11VA` | 112.9–121.2 | 119.9 | 3.16–8.77 (mediana ~4.2) | 13.10–20.45 (mediana ~15.0) |
+| config | hwaccel ativo (log) | fps apresentado (faixa) | mediana fps (por run) | render p50 ms (faixa) | render p95 ms (faixa) | upload ms (faixa) |
+|---|---|---:|---:|---:|---:|---:|
+| 1080p30 H264, `--hwaccel none` | não | 116.8–121.0 | 119.9 / 119.9 / 120.0 | 2.70–10.70 | 12.93–20.49 | 0.58–0.69 |
+| 1080p30 H264, `--hwaccel d3d11va` | `AV_HWDEVICE_TYPE_D3D11VA` | 112.9–121.2 | 119.9 / 119.9 / 119.9 | 2.82–10.49 | 12.75–20.45 | 0.61–0.93 |
 
 Observações:
-- D3D11VA foi **ativado** (log). Diferença de FPS não conclusiva neste clipe (gargalo não era decode; pipeline ainda faz transfer HW→SW + swscale CPU + upload).
-- Não é isolamento de estágios (upload vs render vs vsync não separados). p50/p95 são por janela de 1s reportada pelo app.
-- p95 alto ocasional (até ~20ms) sugere jitter de frame/present; não investigado.
+- D3D11VA **ativado** nos 3 runs. Diferença de FPS não conclusiva neste clipe (gargalo não era decode; pipeline ainda faz transfer HW→SW + swscale CPU + upload).
+- Upload (`write_texture`) ~0.6–0.9ms para frame RGBA 1080p. Render+present p50 ~3–9ms, p95 ~13–20ms (jitter; inclui vsync/present do app). Não há isolamento de GPU pass separado.
+- Sem 4K em GUI; decode+swscale 4K medido em 41.93 fps (acima de 30fps, margem apertada para 60fps).
 
 ### Observação A/V
 
-- Clipe de sync gerado: `docs/evidence/clips/avsync-flash-beep-720p-10s.mp4` (flash branco + beep a cada 1s). Reprodução manual/automática cronometrada de offset **não medida** com instrumento; comportamento esperado pelo código: clock mestre = áudio (samples tocados), vídeo selecionado por PTS.
-
+- Clipe de sync gerado: `docs/evidence/clips/avsync-flash-beep-720p-10s.mp4` (flash branco + beep a cada 1s). Offset/drift cronometrado 5/30 min **não medido** com instrumento; comportamento por código: clock mestre = áudio (samples tocados), vídeo selecionado por PTS, seek com flush+reset.
 ## 3. Comparação de qualidade de imagem
 
 Capturas do player (shader real) geradas com `--capture-out/--capture-mode/--capture-at-ms` em `docs/evidence/clips/synthetic-720p-30fps-10s.mp4` (seek 2000ms, janela 1132x819, split: esquerda Bilinear/baseline, direita modo):

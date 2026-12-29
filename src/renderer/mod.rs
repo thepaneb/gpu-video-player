@@ -108,6 +108,7 @@ pub struct Gpu {
     pub queue: wgpu::Queue,
     pub config: wgpu::SurfaceConfiguration,
     pub size: (u32, u32),
+    pub last_upload_ms: f64,
 
     video_tex: wgpu::Texture,
     video_view: wgpu::TextureView,
@@ -395,6 +396,7 @@ impl Gpu {
 
         Ok(Self {
             surface, device, queue, config, size,
+            last_upload_ms: 0.0,
             video_tex, video_view, video_size,
             sampler_linear, params_buf_left, params_buf_right, bind_group_layout, bind_group_left, bind_group_right,
             blit_pipeline,
@@ -473,6 +475,7 @@ impl Gpu {
             self.video_size = (width, height);
             self.rebuild_bind_groups();
         }
+        let t0 = std::time::Instant::now();
         let bytes_per_row = 4 * width;
         let padded_bpr = ((bytes_per_row + 255) / 256) * 256;
         if padded_bpr == bytes_per_row {
@@ -496,6 +499,8 @@ impl Gpu {
                 wgpu::Extent3d { width, height, depth_or_array_layers: 1 },
             );
         }
+        let ms = t0.elapsed().as_secs_f64() * 1000.0;
+        self.last_upload_ms = ms;
     }
 
     pub fn render_split(&mut self, left: UpscaleMode, right: UpscaleMode) -> Result<()> {

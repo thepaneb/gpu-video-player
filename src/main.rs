@@ -505,7 +505,7 @@ fn main() -> Result<()> {
                     sorted.sort_by(|a,b| a.partial_cmp(b).unwrap());
                     let p50 = sorted.get(sorted.len()/2).copied().unwrap_or(0.0);
                     let p95 = sorted.get((sorted.len()*95/100).min(sorted.len().saturating_sub(1))).copied().unwrap_or(0.0);
-                    eprintln!("METRIC fps={:.2} render_p50_ms={:.3} render_p95_ms={:.3} samples={}", fps, p50, p95, sorted.len());
+                    eprintln!("METRIC fps={:.2} render_p50_ms={:.3} render_p95_ms={:.3} upload_ms={:.3} samples={}", fps, p50, p95, gpu.last_upload_ms, sorted.len());
                     frame_times_ms.clear();
                     frame_count = 0;
                     fps_timer = now;
