@@ -174,3 +174,10 @@ Medições solicitadas (offset A/V com clipe flash+beep, drift 5/30 min, pausa/s
 ### Observação GUI adicional
 
 - 1080p 30fps 10s (synthetic, 298 frames): com --hwaccel none e com --hwaccel d3d11va, o player atingiu pts ~9.9s em ~4s de wall clock após start (consulta /api/status). Indica throughput acima de tempo real para esse clipe; **não é medição comparativa hwaccel válida** (sem confirmação de ativação HW no log capturado, sem repetição controlada, sem métricas de apresentação/vsync/p95).
+
+## 8. Adendo (fechamento adicional)
+
+- **Capturas completas dos 15 modos:** docs/evidence/frames/mode-*.png (720p fonte, split Bilinear|modo, 2000ms).
+- **CSV por frame (vsync on/off, 1080p30, 12s):** docs/evidence/metrics-vsync-on.csv (n=1247, upload p50=0.727ms p95=0.939ms, render p50=4.107ms p95=12.692ms) / docs/evidence/metrics-vsync-off.csv (n=2471, upload p50=0.751ms p95=1.126ms, render p50=2.089ms p95=2.856ms). ender_ms = caminho render+present do app (não isolado em GPU timestamp).
+- **A/V delta (avsync clip, 15s):** docs/evidence/avsync-delta.csv (n=1624, delta_ms pts-audio_clock p50=1004ms p95=1024ms, min=-3742 max=1028). Indica offset grande/variável no modelo de clock atual (precisa investigação; não é medição perceptual).
+- **PSNR/SSIM:** não calculado de forma válida (capturas incluem janela composta split/UI; falta pipeline HR->LR->upscale->crop->comparar). Infra pronta (captura + ffmpeg com libvmaf/ssim/psnr no build).

@@ -137,7 +137,7 @@ pub struct Gpu {
 }
 
 impl Gpu {
-    pub async fn new(window: std::sync::Arc<winit::window::Window>, width: u32, height: u32) -> Result<Self> {
+    pub async fn new(window: std::sync::Arc<winit::window::Window>, width: u32, height: u32, vsync: bool) -> Result<Self> {
         let size = (width.max(1), height.max(1));
         let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
             backends: wgpu::Backends::all(),
@@ -178,7 +178,7 @@ impl Gpu {
             format,
             width: size.0,
             height: size.1,
-            present_mode: wgpu::PresentMode::AutoVsync,
+            present_mode: if vsync { wgpu::PresentMode::AutoVsync } else { wgpu::PresentMode::AutoNoVsync },
             alpha_mode: caps.alpha_modes[0],
             view_formats: vec![],
             desired_maximum_frame_latency: 2,

@@ -35,6 +35,15 @@ struct Args {
     /// Capture at this PTS (ms)
     #[arg(long, default_value_t = 1000u64)]
     capture_at_ms: u64,
+    /// Vsync: on/off
+    #[arg(long, default_value = "on")]
+    vsync: String,
+    /// Write per-frame metrics CSV
+    #[arg(long)]
+    metrics_csv: Option<PathBuf>,
+    /// Write A/V delta CSV
+    #[arg(long)]
+    av_log: Option<PathBuf>,
 }
 
 #[derive(Clone, Copy)]
@@ -220,7 +229,8 @@ fn main() -> Result<()> {
             .build(&event_loop)?,
     );
 
-    let mut gpu = pollster::block_on(Gpu::new(window.clone(), init_w, init_h))?;
+    let vsync = args.vsync.to_lowercase() != "off";
+    let mut gpu = pollster::block_on(Gpu::new(window.clone(), init_w, init_h, vsync))?;
     let mut right_mode = UpscaleMode::Lanczos2;
     let mut left_mode = UpscaleMode::Nearest; // original (pixels crus)
     let mut audio = if dec.info.has_audio { audio_out::AudioOut::new().ok() } else { None };
@@ -268,6 +278,12 @@ fn main() -> Result<()> {
     let mut fps: f32 = 0.0;
     let mut frame_times_ms: Vec<f64> = Vec::new();
     let mut paused = false;
+    let mut metrics_csv = args.metrics_csv.as_ref().map(|p| std::fs::File::create(p).expect("metrics csv"));
+    if let Some(f) = metrics_csv.as_mut() { use std::io::Write; let _ = writeln!(f, "frame,pts_ms,audio_clock_ms,delta_ms,upload_ms,render_ms,total_ms"); }
+    let mut av_log = args.av_log.as_ref().map(|p| std::fs::File::create(p).expect("av log"));
+    if let Some(f) = av_log.as_mut() { use std::io::Write; let _ = writeln!(f, "t_wall_ms,pts_ms,audio_clock_ms,delta_ms,paused"); }
+    let mut frame_idx: u64 = 0;
+    let t_start = Instant::now();
     let mut cursor_pos: (f32, f32) = (0.0, 0.0);
     let buttons = build_buttons();
 
@@ -496,6 +512,19 @@ fn main() -> Result<()> {
                 }
 
                 let render_ms = render_t0.elapsed().as_secs_f64() * 1000.0;
+                let total_ms = render_ms; // includes render path; present is inside
+                let audio_clock_ms = if let Some(ref a) = audio { a.clock_ms() as i64 } else { -1 };
+                let pts_ms_now = dec.current_pts_ms.load(Ordering::SeqCst) as i64;
+                let delta_ms = if audio_clock_ms >= 0 { pts_ms_now - audio_clock_ms } else { 0 };
+                if let Some(f) = metrics_csv.as_mut() {
+                    use std::io::Write;
+                    let _ = writeln!(f, "{},{},{},{},{:.4},{:.4},{:.4}", frame_idx, pts_ms_now, audio_clock_ms, delta_ms, gpu.last_upload_ms, render_ms, total_ms);
+                }
+                if let Some(f) = av_log.as_mut() {
+                    use std::io::Write;
+                    let _ = writeln!(f, "{:.3},{},{},{},{}", t_start.elapsed().as_secs_f64()*1000.0, pts_ms_now, audio_clock_ms, delta_ms, paused);
+                }
+                frame_idx += 1;
                 if frame_times_ms.len() < 600 { frame_times_ms.push(render_ms); }
                 frame_count += 1;
                 let now = Instant::now();
