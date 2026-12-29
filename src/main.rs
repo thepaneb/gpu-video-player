@@ -44,6 +44,16 @@ struct Args {
     /// Write A/V delta CSV
     #[arg(long)]
     av_log: Option<PathBuf>,
+    /// Capture single mode full-frame (no split/UI)
+    #[arg(long, default_value_t = false)]
+    capture_single: bool,
+    #[arg(long, default_value_t = 1920u32)]
+    capture_width: u32,
+    #[arg(long, default_value_t = 1080u32)]
+    capture_height: u32,
+    /// Capture at decoded frame index (0-based). If set, overrides capture_at_ms.
+    #[arg(long)]
+    capture_frame: Option<u64>,
 }
 
 #[derive(Clone, Copy)]
@@ -490,11 +500,17 @@ fn main() -> Result<()> {
                 let render_t0 = Instant::now();
                 if let Some(ref cap_path) = args.capture_out {
                     let pts_ms_now = dec.current_pts_ms.load(Ordering::SeqCst);
-                    if pts_ms_now >= args.capture_at_ms && last_frame.is_some() {
+                    let capture_ready = if let Some(cf) = args.capture_frame { frame_idx >= cf } else { pts_ms_now >= args.capture_at_ms };
+                    if capture_ready && last_frame.is_some() {
                         let cap_mode = UpscaleMode::ALL.iter().copied().find(|m| m.name().to_lowercase().contains(&args.capture_mode.to_lowercase())).unwrap_or(UpscaleMode::Bilinear);
-                        match gpu.render_split_ui_capture(UpscaleMode::Bilinear, cap_mode, video_h, &ui_rects) {
+                        let cap_result = if args.capture_single {
+                            gpu.render_single_capture(cap_mode, args.capture_width, args.capture_height)
+                        } else {
+                            gpu.render_split_ui_capture(UpscaleMode::Bilinear, cap_mode, video_h, &ui_rects)
+                        };
+                        match cap_result {
                             Ok(rgba) => {
-                                let (w,h) = (gpu.size.0, gpu.size.1);
+                                let (w,h) = if args.capture_single { (args.capture_width, args.capture_height) } else { (gpu.size.0, gpu.size.1) };
                                 if let Err(e) = crate::bmp::save_bmp_rgba(cap_path, w, h, &rgba) { eprintln!("capture save error: {e}"); }
                                 else { eprintln!("Captured {} mode={} at {}ms", cap_path.display(), cap_mode.name(), pts_ms_now); }
                             }
