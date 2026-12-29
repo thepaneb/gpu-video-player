@@ -73,13 +73,18 @@ Observações:
 
 ## 3. Comparação de qualidade de imagem
 
-**Não medido com captura do shader do player.** Motivos: o player não tinha modo de exportação de frame/screenshot determinístico; capturar comparações reais dos 11/15 modos exigiria instrumentar screenshot por modo (possível, mas não feito nesta passada).
+Capturas do player (shader real) geradas com `--capture-out/--capture-mode/--capture-at-ms` em `docs/evidence/clips/synthetic-720p-30fps-10s.mp4` (seek 2000ms, janela 1132x819, split: esquerda Bilinear/baseline, direita modo):
 
-O que existe de evidência objetiva no código:
-- Modos implementados (15): Nearest, Bilinear, Bicubic (Catmull-Rom), Bicubic (Mitchell-Netravali), Bicubic (B-Spline), Lanczos2, Lanczos3, Lanczos4, Hermite, Spline16, Spline36, Bilinear+Sharpen (CAS-like), Anime4K (lite), xBR (lite), FSR 1.0 (EASU+RCAS).
-- Os modos Nearest/Bilinear usam sampler/textureSample; Bicubic/Lanczos/Spline/Hermite usam kernel manual em shader; Anime4K/xBR/Sharpen usam filtros locais; FSR usa 2 passes.
+- `docs/evidence/frames/720p-Nearest.png`
+- `docs/evidence/frames/720p-Bilinear.png`
+- `docs/evidence/frames/720p-Bicubic.png` (Catmull-Rom)
+- `docs/evidence/frames/720p-Lanczos3.png`
+- `docs/evidence/frames/720p-Bilinear+Sharpen.png`
+- `docs/evidence/frames/720p-FSR1.png`
 
-**Sem referência de alta resolução e sem capturas PNG dos modos:** não há PSNR/SSIM/VMAF nem folha de contato gerada neste relatório.
+Modos implementados no código (15): Nearest, Bilinear, Bicubic (Catmull-Rom), Bicubic (Mitchell-Netravali), Bicubic (B-Spline), Lanczos2, Lanczos3, Lanczos4, Hermite, Spline16, Spline36, Bilinear+Sharpen (CAS-like), Anime4K (lite), xBR (lite), FSR 1.0 (EASU+RCAS).
+
+**Limites:** sem referência de alta resolução do mesmo conteúdo (não há PSNR/SSIM/VMAF). As capturas são comparações visuais do próprio shader; não são golden images validadas. Modos não capturados nesta folha (Mitchell, B-Spline, Lanczos2/4, Hermite, Spline16/36, Anime4K, xBR) seguem implementados no código.
 
 ## 4. FSR 1.0: implementado vs. simplificado
 
