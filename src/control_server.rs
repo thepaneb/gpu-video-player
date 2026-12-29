@@ -199,7 +199,7 @@ input[type=text]{background:#0c0e13;color:var(--text);border:1px solid var(--bor
 <div class="status" id="conn">Desconectado</div>
 </div>
 <script>
-const modes=['Nearest','Bilinear','Bicubic CR','Bicubic Mitchell','Bicubic B-Spline','Lanczos2','Lanczos3','Lanczos4','Hermite','Spline16','Spline36','Bilinear+Sharpen','FSR 1.0'];
+const modes=['Nearest','Bilinear','Bicubic CR','Bicubic Mitchell','Bicubic B-Spline','Lanczos2','Lanczos3','Lanczos4','Hermite','Spline16','Spline36','Bilinear+Sharpen','Anime4K (lite)','xBR (lite)','FSR 1.0'];
 const modesEl=document.getElementById('modes'); modes.forEach((n,i)=>{const b=document.createElement('button'); b.className='btn'; b.textContent=n; b.onclick=()=>cmd('/api/mode/'+i); b.id='m'+i; modesEl.appendChild(b);});
 let dur=0,seeking=false;
 async function cmd(p){try{await fetch(p); await refresh();}catch(e){}}

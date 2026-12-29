@@ -18,11 +18,13 @@ pub enum UpscaleMode {
     Spline16,
     Spline36,
     BilinearSharpen, // bilinear + RCAS-like sharpen
+    Anime4K,
+    XbrLite,
     Fsr1,
 }
 
 impl UpscaleMode {
-    pub const ALL: [UpscaleMode; 13] = [
+    pub const ALL: [UpscaleMode; 15] = [
         UpscaleMode::Nearest,
         UpscaleMode::Bilinear,
         UpscaleMode::BicubicCatmullRom,
@@ -35,6 +37,8 @@ impl UpscaleMode {
         UpscaleMode::Spline16,
         UpscaleMode::Spline36,
         UpscaleMode::BilinearSharpen,
+        UpscaleMode::Anime4K,
+        UpscaleMode::XbrLite,
         UpscaleMode::Fsr1,
     ];
 
@@ -52,6 +56,8 @@ impl UpscaleMode {
             UpscaleMode::Spline16 => "Spline16",
             UpscaleMode::Spline36 => "Spline36",
             UpscaleMode::BilinearSharpen => "Bilinear + Sharpen (CAS)",
+            UpscaleMode::Anime4K => "Anime4K (lite)",
+            UpscaleMode::XbrLite => "xBR (lite)",
             UpscaleMode::Fsr1 => "FSR 1.0 (EASU+RCAS)",
         }
     }
@@ -70,7 +76,9 @@ impl UpscaleMode {
             UpscaleMode::Spline16 => 9,
             UpscaleMode::Spline36 => 10,
             UpscaleMode::BilinearSharpen => 11,
-            UpscaleMode::Fsr1 => 12,
+            UpscaleMode::Anime4K => 12,
+            UpscaleMode::XbrLite => 13,
+            UpscaleMode::Fsr1 => 14,
         }
     }
 

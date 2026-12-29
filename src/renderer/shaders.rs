@@ -238,6 +238,70 @@ fn sharpen_sample(uv: vec2<f32>) -> vec4<f32> {
     return vec4<f32>(clamp(outc, vec3<f32>(0.0), vec3<f32>(1.0)), 1.0);
 }
 
+fn lum(c: vec3<f32>) -> f32 { return dot(c, vec3<f32>(0.299, 0.587, 0.114)); }
+
+fn anime4k_lite(uv: vec2<f32>) -> vec4<f32> {
+    // Simplified Anime4K-style: bilinear base + gradient push
+    let base = textureSample(tex, samp, uv).rgb;
+    let p = vec2<i32>(floor(uv * params.src_size));
+    let a = sample_tex(p + vec2<i32>(-1,-1)).rgb;
+    let b = sample_tex(p + vec2<i32>(0,-1)).rgb;
+    let c = sample_tex(p + vec2<i32>(1,-1)).rgb;
+    let d = sample_tex(p + vec2<i32>(-1,0)).rgb;
+    let e = base;
+    let f = sample_tex(p + vec2<i32>(1,0)).rgb;
+    let g = sample_tex(p + vec2<i32>(-1,1)).rgb;
+    let h = sample_tex(p + vec2<i32>(0,1)).rgb;
+    let i = sample_tex(p + vec2<i32>(1,1)).rgb;
+    // gradient
+    let gx = (-1.0*lum(a) + 1.0*lum(c) - 2.0*lum(d) + 2.0*lum(f) - 1.0*lum(g) + 1.0*lum(i));
+    let gy = (-1.0*lum(a) - 2.0*lum(b) - 1.0*lum(c) + 1.0*lum(g) + 2.0*lum(h) + 1.0*lum(i));
+    let grad = sqrt(gx*gx + gy*gy);
+    // local min/max clamp
+    let mn = min(min(min(a,b),min(c,d)), min(min(f,g),min(h,i)));
+    let mx = max(max(max(a,b),max(c,d)), max(max(f,g),max(h,i)));
+    let blur = (a+b+c+d+e+f+g+h+i) / 9.0;
+    let edge = e + (e - blur) * clamp(grad * 1.5, 0.0, 0.8);
+    let outc = clamp(edge, mn, mx);
+    return vec4<f32>(clamp(mix(base, outc, 0.75), vec3<f32>(0.0), vec3<f32>(1.0)), 1.0);
+}
+
+fn xbr_lite(uv: vec2<f32>) -> vec4<f32> {
+    // Simplified xBR-like edge-directed interpolation
+    let pos = uv * params.src_size - vec2<f32>(0.5);
+    let base = vec2<i32>(floor(pos));
+    let f = fract(pos);
+    let a = sample_tex(base + vec2<i32>(0,-1)).rgb;
+    let b = sample_tex(base + vec2<i32>(1,-1)).rgb;
+    let c = sample_tex(base + vec2<i32>(-1,0)).rgb;
+    let d = sample_tex(base + vec2<i32>(0,0)).rgb;
+    let e = sample_tex(base + vec2<i32>(1,0)).rgb;
+    let fpx = sample_tex(base + vec2<i32>(2,0)).rgb;
+    let g = sample_tex(base + vec2<i32>(-1,1)).rgb;
+    let h = sample_tex(base + vec2<i32>(0,1)).rgb;
+    let i = sample_tex(base + vec2<i32>(1,1)).rgb;
+    let j = sample_tex(base + vec2<i32>(2,1)).rgb;
+    let k = sample_tex(base + vec2<i32>(0,2)).rgb;
+    let l = sample_tex(base + vec2<i32>(1,2)).rgb;
+
+    let wd1 = abs(lum(d)-lum(i)) + abs(lum(h)-lum(e)) + abs(lum(h)-lum(b)) + abs(lum(e)-lum(k)) + 4.0*abs(lum(e)-lum(h));
+    let wd2 = abs(lum(c)-lum(h)) + abs(lum(d)-lum(l)) + abs(lum(d)-lum(a)) + abs(lum(g)-lum(e)) + 4.0*abs(lum(d)-lum(e));
+
+    var outc = mix(mix(d, e, f.x), mix(h, i, f.x), f.y); // bilinear base
+    if (wd1 < wd2) {
+        let edge = mix(e, h, 0.5);
+        let t = clamp((wd2 - wd1) * 2.0, 0.0, 1.0);
+        let cond = (1.0 - f.x) + (1.0 - f.y);
+        if (cond < 1.5) { outc = mix(outc, edge, t * 0.6); }
+    } else if (wd2 < wd1) {
+        let edge = mix(d, i, 0.5);
+        let t = clamp((wd1 - wd2) * 2.0, 0.0, 1.0);
+        let cond = f.x + f.y;
+        if (cond < 1.5) { outc = mix(outc, edge, t * 0.6); }
+    }
+    return vec4<f32>(clamp(outc, vec3<f32>(0.0), vec3<f32>(1.0)), 1.0);
+}
+
 @fragment
 fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
     let uv = clamp(in.uv, vec2<f32>(0.0), vec2<f32>(1.0));
@@ -251,6 +315,8 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
     if (params.mode == 9u) { return spline16_sample(uv); }
     if (params.mode == 10u) { return spline36_sample(uv); }
     if (params.mode == 11u) { return sharpen_sample(uv); }
+    if (params.mode == 12u) { return anime4k_lite(uv); }
+    if (params.mode == 13u) { return xbr_lite(uv); }
     return textureSample(tex, samp, uv);
 }
 "#;
