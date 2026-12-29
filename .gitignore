@@ -1,0 +1,6 @@
+/target
+/controls-ui/node_modules
+/controls-ui/src-tauri/target
+/_fix.py
+/build_err.txt
+*.log

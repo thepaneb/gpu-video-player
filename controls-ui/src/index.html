@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="pt-br">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>GPU Video Player - Controles</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="app">
+      <header class="header">
+        <div>
+          <h1>GPU Video Player</h1>
+          <p class="sub">Controles (Tauri) • Vídeo na janela GPU (decode FFmpeg + upscaling)</p>
+        </div>
+        <div class="conn">
+          <label>API do player <input id="baseUrl" value="http://127.0.0.1:8765" /></label>
+          <button id="saveUrl" class="btn small">Conectar</button>
+        </div>
+      </header>
+
+      <section class="panel">
+        <div class="status-grid">
+          <div><span class="k">Estado</span><span id="state" class="v">—</span></div>
+          <div><span class="k">Tempo</span><span id="time" class="v">0:00 / 0:00</span></div>
+          <div><span class="k">Original (esq.)</span><span id="leftMode" class="v">—</span></div>
+          <div><span class="k">Upscaler (dir.)</span><span id="rightMode" class="v">—</span></div>
+        </div>
+
+        <div class="seek-row">
+          <span id="curTime" class="time">0:00</span>
+          <input id="seek" type="range" min="0" max="1000" value="0" />
+          <span id="durTime" class="time">0:00</span>
+        </div>
+
+        <div class="controls">
+          <button class="btn" id="prevFile" title="Arquivo anterior">⏮</button>
+          <button class="btn" data-cmd="/api/seekrel?d=-10" title="Voltar 10s">⏪ 10s</button>
+          <button class="btn primary" id="playPause" data-cmd="/api/playpause" title="Play/Pause">⏯ Play/Pause</button>
+          <button class="btn" data-cmd="/api/seekrel?d=10" title="Avançar 10s">10s ⏩</button>
+          <button class="btn" id="nextFile" title="Próximo arquivo">⏭</button>
+          <button class="btn" data-cmd="/api/stop" title="Parar">⏹ Parar</button>
+          <button class="btn" data-cmd="/api/left" title="Alternar lado esquerdo">◧ Original (esq.)</button>
+          <button class="btn" data-cmd="/api/subs" title="Ligar/desligar legendas">CC Legendas</button>
+        </div>
+        <div class="controls">
+          <input id="openPath" type="text" placeholder="Caminho do arquivo de vídeo/áudio..." style="flex:1;min-width:260px;background:#0c0e13;color:#eef2f8;border:1px solid #2b3242;border-radius:8px;padding:10px 12px;" />
+          <button class="btn small" id="openBtn">Abrir arquivo</button>
+        </div>
+
+        <div class="controls secondary">
+          <div class="group">
+            <label class="k">Volume</label>
+            <input id="volume" type="range" min="0" max="100" value="100" />
+            <button class="btn small" id="muteBtn" data-cmd="/api/mute">🔇 Mudo</button>
+          </div>
+          <div class="group">
+            <label class="k">Velocidade</label>
+            <select id="speed">
+              <option value="0.5">0.5x</option>
+              <option value="0.75">0.75x</option>
+              <option value="1" selected>1x</option>
+              <option value="1.25">1.25x</option>
+              <option value="1.5">1.5x</option>
+              <option value="2">2x</option>
+            </select>
+          </div>
+          <div class="group">
+            <label class="k"><input type="checkbox" id="loop" /> Loop</label>
+          </div>
+          <div class="group">
+            <button class="btn small" data-cmd="/api/fullscreen">⛶ Tela cheia (janela vídeo)</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="row space">
+          <h2>Upscaler (lado direito)</h2>
+          <div class="row">
+            <button class="btn small" data-cmd="/api/prev">◀ Anterior</button>
+            <button class="btn small" data-cmd="/api/next">Próximo ▶</button>
+          </div>
+        </div>
+        <div class="modes" id="modes">
+          <button class="btn mode" data-mode="0">Nearest</button>
+          <button class="btn mode" data-mode="1">Bilinear</button>
+          <button class="btn mode" data-mode="2">Bicubic (Catmull-Rom)</button>
+          <button class="btn mode" data-mode="3">Bicubic (Mitchell)</button>
+          <button class="btn mode" data-mode="4">Bicubic (B-Spline)</button>
+          <button class="btn mode" data-mode="5">Lanczos2</button>
+          <button class="btn mode" data-mode="6">Lanczos3</button>
+          <button class="btn mode" data-mode="7">Hermite</button>
+          <button class="btn mode" data-mode="8">Spline16</button>
+          <button class="btn mode" data-mode="9">Bilinear + Sharpen</button>
+          <button class="btn mode" data-mode="10">FSR 1.0 (EASU+RCAS)</button>
+        </div>
+        <p class="hint">Dica: lado esquerdo mostra o original (Nearest). Lado direito mostra o upscaler selecionado.</p>
+      </section>
+
+      <footer class="footer">
+        <span id="connStatus" class="muted">Desconectado</span>
+        <span class="muted">Atalhos no player: Space, ←/→, ↑/↓, 1-0, L, Q</span>
+      </footer>
+    </div>
+    <script src="main.js"></script>
+  </body>
+</html>
