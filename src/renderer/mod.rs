@@ -794,7 +794,15 @@ impl Gpu {
         rx.recv().context("map recv")??;
         let data = slice.get_mapped_range();
         let mut out = vec![0u8; (out_w*out_h*4) as usize];
-        for y in 0..out_h as usize { let src = y * padded as usize; let dst = y * unpadded as usize; out[dst..dst+unpadded as usize].copy_from_slice(&data[src..src+unpadded as usize]); }
+        let is_bgra = matches!(self.config.format, wgpu::TextureFormat::Bgra8Unorm | wgpu::TextureFormat::Bgra8UnormSrgb);
+        for y in 0..out_h as usize {
+            let src = y * padded as usize; let dst = y * unpadded as usize;
+            out[dst..dst+unpadded as usize].copy_from_slice(&data[src..src+unpadded as usize]);
+            if is_bgra {
+                let row = &mut out[dst..dst+unpadded as usize];
+                for px in row.chunks_exact_mut(4) { px.swap(0,2); }
+            }
+        }
         drop(data); read_buf.unmap();
         Ok(out)
     }
@@ -893,10 +901,15 @@ impl Gpu {
         rx.recv().context("map recv")??;
         let data = slice.get_mapped_range();
         let mut out = vec![0u8; (w*h*4) as usize];
+        let is_bgra = matches!(self.config.format, wgpu::TextureFormat::Bgra8Unorm | wgpu::TextureFormat::Bgra8UnormSrgb);
         for y in 0..h as usize {
             let src = y * padded as usize;
             let dst = y * unpadded as usize;
             out[dst..dst+unpadded as usize].copy_from_slice(&data[src..src+unpadded as usize]);
+            if is_bgra {
+                let row = &mut out[dst..dst+unpadded as usize];
+                for px in row.chunks_exact_mut(4) { px.swap(0,2); }
+            }
         }
         drop(data);
         read_buf.unmap();

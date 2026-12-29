@@ -293,6 +293,7 @@ fn main() -> Result<()> {
     let mut av_log = args.av_log.as_ref().map(|p| std::fs::File::create(p).expect("av log"));
     if let Some(f) = av_log.as_mut() { use std::io::Write; let _ = writeln!(f, "t_wall_ms,pts_ms,audio_clock_ms,delta_ms,paused"); }
     let mut frame_idx: u64 = 0;
+    let mut video_frame_idx: u64 = 0;
     let t_start = Instant::now();
     let mut cursor_pos: (f32, f32) = (0.0, 0.0);
     let buttons = build_buttons();
@@ -460,7 +461,7 @@ fn main() -> Result<()> {
                     last_frame = best;
                 }
                 if let Some(ref f) = last_frame {
-                    if got_new { gpu.upload_frame(&f.rgba, f.width, f.height); }
+                    if got_new { gpu.upload_frame(&f.rgba, f.width, f.height); video_frame_idx += 1; }
                 }
 
                 *control_state.right_mode_name.lock().unwrap() = right_mode.name().to_string();
@@ -500,7 +501,7 @@ fn main() -> Result<()> {
                 let render_t0 = Instant::now();
                 if let Some(ref cap_path) = args.capture_out {
                     let pts_ms_now = dec.current_pts_ms.load(Ordering::SeqCst);
-                    let capture_ready = if let Some(cf) = args.capture_frame { frame_idx >= cf } else { pts_ms_now >= args.capture_at_ms };
+                    let capture_ready = if let Some(cf) = args.capture_frame { video_frame_idx >= cf && got_new } else { pts_ms_now >= args.capture_at_ms };
                     if capture_ready && last_frame.is_some() {
                         let cap_mode = UpscaleMode::ALL.iter().copied().find(|m| m.name().to_lowercase().contains(&args.capture_mode.to_lowercase())).unwrap_or(UpscaleMode::Bilinear);
                         let cap_result = if args.capture_single {
@@ -512,7 +513,13 @@ fn main() -> Result<()> {
                             Ok(rgba) => {
                                 let (w,h) = if args.capture_single { (args.capture_width, args.capture_height) } else { (gpu.size.0, gpu.size.1) };
                                 if let Err(e) = crate::bmp::save_bmp_rgba(cap_path, w, h, &rgba) { eprintln!("capture save error: {e}"); }
-                                else { eprintln!("Captured {} mode={} at {}ms", cap_path.display(), cap_mode.name(), pts_ms_now); }
+                                else { eprintln!("Captured {} mode={} at {}ms video_frame_idx={}", cap_path.display(), cap_mode.name(), pts_ms_now, video_frame_idx); }
+                                // debug: save source frame
+                                if let Some(ref f) = last_frame {
+                                    let mut src_path = cap_path.clone();
+                                    src_path.set_extension("src.ppm");
+                                    let _ = crate::bmp::save_bmp_rgba(&src_path, f.width, f.height, &f.rgba);
+                                }
                             }
                             Err(e) => eprintln!("capture error: {e}"),
                         }
