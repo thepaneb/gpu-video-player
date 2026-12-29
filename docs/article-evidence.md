@@ -152,3 +152,7 @@ Medições solicitadas (offset A/V com clipe flash+beep, drift 5/30 min, pausa/s
 - “HW decode acelera X%” (não medido).
 - “Funciona em Windows/Linux/macOS” (só Windows medido).
 - “Qualidade superior” de um modo sem comparação objetiva controlada.
+
+### Observação GUI adicional
+
+- 1080p 30fps 10s (synthetic, 298 frames): com --hwaccel none e com --hwaccel d3d11va, o player atingiu pts ~9.9s em ~4s de wall clock após start (consulta /api/status). Indica throughput acima de tempo real para esse clipe; **não é medição comparativa hwaccel válida** (sem confirmação de ativação HW no log capturado, sem repetição controlada, sem métricas de apresentação/vsync/p95).
