@@ -80,9 +80,12 @@ Observações:
 - Upload (`write_texture`) ~0.6–0.9ms para frame RGBA 1080p. Render+present p50 ~3–9ms, p95 ~13–20ms (jitter; inclui vsync/present do app). Não há isolamento de GPU pass separado.
 - Sem 4K em GUI; decode+swscale 4K medido em 41.93 fps (acima de 30fps, margem apertada para 60fps).
 
-### Observação A/V
+### Observação A/V (30 min, loop)
 
-- Clipe de sync gerado: `docs/evidence/clips/avsync-flash-beep-720p-10s.mp4` (flash branco + beep a cada 1s). Offset/drift cronometrado 5/30 min **não medido** com instrumento; comportamento por código: clock mestre = áudio (samples tocados), vídeo selecionado por PTS, seek com flush+reset.
+- Execução: `avsync-flash-beep-720p-10s.mp4` em loop, 30 min, vsync on, hwaccel none. Log: `docs/evidence/avlog-30min.csv` (217704 amostras).
+- `delta_ms = pts_ms - audio_clock_ms`: min -1804782, p05 -1714072, p50 -897662, p95 -81202, max 1064, média -897681. Primeiro -36ms, último -1804782ms, wall 1814485ms.
+- **Interpretação:** deriva grande e contínua (clock de áudio/pts não permanecem coerentes no modelo atual). Isso é um achado real de limitação: sync A/V precisa de correção de clock/drift.
+
 ## 3. Comparação de qualidade de imagem
 
 Capturas do player (shader real) geradas com `--capture-out/--capture-mode/--capture-at-ms` em `docs/evidence/clips/synthetic-720p-30fps-10s.mp4` (seek 2000ms, janela 1132x819, split: esquerda Bilinear/baseline, direita modo):
@@ -178,7 +181,8 @@ Medições solicitadas (offset A/V com clipe flash+beep, drift 5/30 min, pausa/s
 ## 8. Adendo (fechamento adicional)
 
 - **Capturas completas dos 15 modos:** docs/evidence/frames/mode-*.png (720p fonte, split Bilinear|modo, 2000ms).
-- **CSV por frame (vsync on/off, 1080p30, 12s):** docs/evidence/metrics-vsync-on.csv (n=1247, upload p50=0.727ms p95=0.939ms, render p50=4.107ms p95=12.692ms) / docs/evidence/metrics-vsync-off.csv (n=2471, upload p50=0.751ms p95=1.126ms, render p50=2.089ms p95=2.856ms). ender_ms = caminho render+present do app (não isolado em GPU timestamp).
+- **CSV por frame (vsync on/off, 1080p30, 12s):** docs/evidence/metrics-vsync-on.csv (n=1247, upload p50=0.727ms p95=0.939ms, render p50=4.107ms p95=12.692ms) / docs/evidence/metrics-vsync-off.csv (n=2471, upload p50=0.751ms p95=1.126ms, render p50=2.089ms p95=2.856ms). 
+ender_ms = caminho render+present do app (não isolado em GPU timestamp).
 - **A/V delta (avsync clip, 15s):** docs/evidence/avsync-delta.csv (n=1624, delta_ms pts-audio_clock p50=1004ms p95=1024ms, min=-3742 max=1028). Indica offset grande/variável no modelo de clock atual (precisa investigação; não é medição perceptual).
 - **PSNR/SSIM:** não calculado de forma válida (capturas incluem janela composta split/UI; falta pipeline HR->LR->upscale->crop->comparar). Infra pronta (captura + ffmpeg com libvmaf/ssim/psnr no build).
 
