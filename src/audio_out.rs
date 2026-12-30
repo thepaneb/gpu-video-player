@@ -86,8 +86,11 @@ impl AudioOut {
 fn fill_f32(data: &mut [f32], buf: &Arc<Mutex<VecDeque<f32>>>, played: &Arc<AtomicU64>, _channels: u64) {
     if let Ok(mut b) = buf.lock() {
         let mut n = 0u64;
-        for s in data.iter_mut() { *s = b.pop_front().unwrap_or(0.0); n += 1; }
-        played.fetch_add(n, Ordering::SeqCst);
+        for s in data.iter_mut() {
+            if let Some(v) = b.pop_front() { *s = v; n += 1; }
+            else { *s = 0.0; } // silence: don't advance clock
+        }
+        if n > 0 { played.fetch_add(n, Ordering::SeqCst); }
     } else {
         for s in data.iter_mut() { *s = 0.0; }
     }
@@ -97,11 +100,10 @@ fn fill_i16(data: &mut [i16], buf: &Arc<Mutex<VecDeque<f32>>>, played: &Arc<Atom
     if let Ok(mut b) = buf.lock() {
         let mut n = 0u64;
         for s in data.iter_mut() {
-            let v = b.pop_front().unwrap_or(0.0);
-            *s = (v.clamp(-1.0, 1.0) * i16::MAX as f32) as i16;
-            n += 1;
+            if let Some(v) = b.pop_front() { *s = (v.clamp(-1.0, 1.0) * i16::MAX as f32) as i16; n += 1; }
+            else { *s = 0; }
         }
-        played.fetch_add(n, Ordering::SeqCst);
+        if n > 0 { played.fetch_add(n, Ordering::SeqCst); }
     } else {
         for s in data.iter_mut() { *s = 0; }
     }
@@ -111,11 +113,10 @@ fn fill_u16(data: &mut [u16], buf: &Arc<Mutex<VecDeque<f32>>>, played: &Arc<Atom
     if let Ok(mut b) = buf.lock() {
         let mut n = 0u64;
         for s in data.iter_mut() {
-            let v = b.pop_front().unwrap_or(0.0);
-            *s = ((v.clamp(-1.0, 1.0) + 1.0) * 0.5 * u16::MAX as f32) as u16;
-            n += 1;
+            if let Some(v) = b.pop_front() { *s = ((v.clamp(-1.0, 1.0) + 1.0) * 0.5 * u16::MAX as f32) as u16; n += 1; }
+            else { *s = u16::MAX / 2; }
         }
-        played.fetch_add(n, Ordering::SeqCst);
+        if n > 0 { played.fetch_add(n, Ordering::SeqCst); }
     } else {
         for s in data.iter_mut() { *s = u16::MAX / 2; }
     }
