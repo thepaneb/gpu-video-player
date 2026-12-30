@@ -61,4 +61,4 @@ A UI consome a API local do player (`http://127.0.0.1:8765`).
 - FSR1 é uma implementação compacta (EASU+RCAS) em WGSL (12 taps EASU + RCAS 5 taps, sharpness 0.2), **não** bit-exact AMD.
 - HW decode é best-effort com fallback para software.
 - Velocidade na UI é parcial (pacing de vídeo; sem time-stretch de áudio).
-- **A/V sync:** um run de 30 min no commit `1af2b37` mostrou deriva grande (delta pts-audio_clock chegou a -1,804,782ms). A correção (`b108ac4`, não avançar clock em silêncio) foi commitada e validada em 5 min (delta estável em -105ms; max inicial 1206ms). Confirmação de 30 min pós-correção: ver `docs/article-evidence.md`.
+- **A/V sync:** run de 30 min no commit `1af2b37` mostrou deriva grande (delta pts-audio_clock chegou a -1,804,782ms). Correção (`b108ac4`, não avançar clock em silêncio) validada em 5 min (delta p50/p95 -105ms) e **30 min pós-correção** (`avlog-30min-v2-summary.txt`: n=215965, p05/p50/p95=-105ms, min -105, max 1163, mean -98.52, first 156, last -105, wall 1814258ms) — estável.

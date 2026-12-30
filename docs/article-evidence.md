@@ -80,11 +80,15 @@ Observações:
 - Upload (`write_texture`) ~0.6–0.9ms para frame RGBA 1080p. Render+present p50 ~3–9ms, p95 ~13–20ms (jitter; inclui vsync/present do app). Não há isolamento de GPU pass separado.
 - Sem 4K em GUI; decode+swscale 4K medido em 41.93 fps (acima de 30fps, margem apertada para 60fps).
 
-### Observação A/V (30 min, loop)
+### Observação A/V (antes/depois da correção)
 
-- Execução: `avsync-flash-beep-720p-10s.mp4` em loop, 30 min, vsync on, hwaccel none. Log: `docs/evidence/avlog-30min.csv` (217704 amostras).
-- `delta_ms = pts_ms - audio_clock_ms`: min -1804782, p05 -1714072, p50 -897662, p95 -81202, max 1064, média -897681. Primeiro -36ms, último -1804782ms, wall 1814485ms.
-- **Interpretação:** deriva grande e contínua (clock de áudio/pts não permanecem coerentes no modelo atual). Isso é um achado real de limitação: sync A/V precisa de correção de clock/drift.
+**Antes (commit `1af2b37`, 30 min, loop, vsync on, hwaccel none):** `avlog-30min.csv` (217704 amostras). `delta_ms = pts_ms - audio_clock_ms`: min -1804782, p05 -1714072, p50 -897662, p95 -81202, max 1064, mean -897681. Primeiro -36ms, último -1804782ms, wall 1814485ms. Deriva grande e contínua.
+
+**Correção:** `b108ac4` (`src/audio_out.rs`) — não avançar clock em silêncio.
+
+**Depois (commit `b108ac4`):**
+- 5 min: `avlog-5min-summary.txt` — n=37398, min -105, p05/p50/p95 -105, max 1206, mean -66.18, first 166, last -105, wall 311565ms.
+- 30 min: `avlog-30min-v2-summary.txt` — n=215965, min -105, p05/p50/p95 -105, max 1163, mean -98.52, first 156, last -105, wall 1814258ms. **Estável** (sem deriva).
 
 ## 3. Comparação de qualidade de imagem
 
